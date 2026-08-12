@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f7f8fc" />
+  <title>Todo · Archive 바이브코딩 제작 가이드</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #25304b;
+      --muted: #74809b;
+      --soft: #f7f8fc;
+      --paper: #ffffff;
+      --line: #e7eaf2;
+      --blue: #5e73d4;
+      --blue-soft: #eef1ff;
+      --mint: #329a7c;
+      --mint-soft: #edf9f4;
+      --coral: #e4846a;
+      --coral-soft: #fff2ed;
+      --yellow: #f1b94a;
+      --yellow-soft: #fff8e7;
+      --shadow: 0 18px 60px rgba(49, 64, 107, .11);
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-width: 320px; min-height: 100%; }
+    body {
+      overflow: hidden;
+      color: var(--ink);
+      background: #f7f8fc;
+      font-family: "Noto Sans KR", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      text-rendering: optimizeLegibility;
+    }
+    button, a { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; }
+
+    .app-shell { min-height: 100vh; position: relative; isolation: isolate; overflow: hidden; }
+    .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+    .backdrop::before {
+      content: "";
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at 50% 38%, rgba(255,255,255,.93), rgba(247,248,252,.72) 52%, rgba(242,245,251,.96));
+    }
+    .blob { position: absolute; filter: blur(1px); opacity: .72; }
+    .blob-a { width: 510px; height: 470px; top: -230px; left: -120px; fill: #dfe7ff; }
+    .blob-b { width: 500px; height: 450px; right: -180px; bottom: -200px; fill: #dff5ed; }
+    .grid-dots {
+      position: absolute; inset: 0; opacity: .26;
+      background-image: radial-gradient(#b9c3d9 1px, transparent 1px);
+      background-size: 24px 24px;
+      mask-image: linear-gradient(to bottom, black, transparent 88%);
+    }
+
+    .topbar {
+      height: 68px; display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; padding: 0 34px; border-bottom: 1px solid rgba(216,221,234,.78);
+      background: rgba(255,255,255,.82); backdrop-filter: blur(14px);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-size: 12px; font-weight: 800; letter-spacing: .05em; }
+    .brand-mark { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; color: white; background: linear-gradient(135deg, var(--blue), #8c9bea); font-family: "Space Grotesk", sans-serif; font-size: 12px; box-shadow: 0 5px 12px rgba(94,115,212,.2); }
+    .topbar-meta { display: flex; align-items: center; gap: 14px; color: #9aa3b7; font-size: 11px; }
+    .topbar-meta span { display: inline-flex; align-items: center; gap: 6px; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #59bc94; box-shadow: 0 0 0 4px rgba(89,188,148,.13); }
+    .slide-counter { min-width: 48px; color: var(--blue); font-family: "Space Grotesk", sans-serif; font-weight: 700; text-align: right; }
+
+    #deck { position: relative; height: calc(100vh - 124px); }
+    .slide {
+      position: absolute; inset: 0; overflow: auto; padding: 50px 8vw 80px;
+      opacity: 0; transform: translateX(26px) scale(.985); pointer-events: none;
+      transition: opacity .42s ease, transform .52s cubic-bezier(.2,.8,.2,1);
+      scrollbar-width: thin; scrollbar-color: #cdd5e6 transparent;
+    }
+    .slide.is-active { opacity: 1; transform: none; pointer-events: auto; }
+    .slide-inner { width: min(1120px, 100%); min-height: 100%; margin: 0 auto; }
+    .slide-kicker { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--blue); font-size: 11px; font-weight: 800; letter-spacing: .15em; }
+    .slide-kicker::before { content: ""; width: 22px; height: 2px; border-radius: 99px; background: currentColor; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1, h2, h3 { letter-spacing: -.06em; }
+    h1 { max-width: 880px; margin-bottom: 16px; font-size: clamp(42px, 6vw, 78px); line-height: 1.04; }
+    h2 { max-width: 900px; margin-bottom: 12px; font-size: clamp(32px, 4.5vw, 58px); line-height: 1.08; }
+    h3 { margin-bottom: 7px; font-size: 18px; line-height: 1.25; }
+    .lead { max-width: 690px; color: var(--muted); font-size: clamp(16px, 1.8vw, 20px); line-height: 1.7; }
+    .micro { color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .muted { color: var(--muted); }
+    .accent { color: var(--blue); }
+    .accent-mint { color: var(--mint); }
+    .accent-coral { color: var(--coral); }
+    .pill { display: inline-flex; align-items: center; gap: 7px; width: fit-content; padding: 7px 11px; border-radius: 999px; color: var(--blue); background: var(--blue-soft); font-size: 11px; font-weight: 800; }
+    .pill.mint { color: var(--mint); background: var(--mint-soft); }
+    .pill.coral { color: var(--coral); background: var(--coral-soft); }
+    .pill.yellow { color: #a36b12; background: var(--yellow-soft); }
+    .section-note { margin: 20px 0 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+
+    .hero { display: grid; align-items: center; }
+    .hero .slide-inner { display: grid; align-content: center; }
+    .hero-title { max-width: 840px; }
+    .hero-title .line { display: block; }
+    .hero-title .soft-line { color: #8792ad; }
+    .hero-grid { display: grid; grid-template-columns: 1fr .75fr; gap: 26px; align-items: end; margin-top: 34px; }
+    .app-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .app-card { min-height: 154px; padding: 19px; border: 1px solid var(--line); border-radius: 20px; background: rgba(255,255,255,.86); box-shadow: 0 10px 28px rgba(56,68,108,.06); }
+    .app-card.todo { border-color: #dfe4fc; }
+    .app-card.archive { border-color: #d8eee5; }
+    .app-card .mini-label { display: flex; align-items: center; justify-content: space-between; color: #a1a9bb; font-family: "Space Grotesk", sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+    .mini-icon { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 10px; font-weight: 800; }
+    .todo .mini-icon { color: var(--blue); background: var(--blue-soft); }
+    .archive .mini-icon { color: var(--mint); background: var(--mint-soft); }
+    .app-card h3 { margin: 17px 0 5px; font-size: 22px; }
+    .app-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .hero-side { padding: 18px 20px; border-left: 2px solid #dce2f7; }
+    .hero-side strong { display: block; margin-bottom: 8px; font-size: 15px; }
+    .hero-side p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.75; }
+    .keyboard-hint { margin-top: 40px; color: #a1a9b9; font-size: 11px; }
+    kbd { display: inline-flex; align-items: center; min-width: 21px; height: 21px; justify-content: center; padding: 0 5px; border: 1px solid #d8deea; border-bottom-width: 2px; border-radius: 6px; background: white; color: #7a86a0; font-size: 10px; }
+
+    .slide-heading-row { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
+    .slide-heading-row > div:first-child { min-width: 0; }
+    .heading-side { max-width: 300px; padding-bottom: 5px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .card { border: 1px solid var(--line); border-radius: 20px; background: rgba(255,255,255,.84); box-shadow: 0 10px 32px rgba(56,68,108,.055); }
+    .card.pad { padding: 23px; }
+    .mini-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .mini-heading h3 { margin: 0; font-size: 16px; }
+    .mini-heading span { color: #a1a9b7; font-family: "Space Grotesk", sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+
+    .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .mock-window { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: white; box-shadow: var(--shadow); }
+    .mock-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 15px; border-bottom: 1px solid #eef0f5; }
+    .mock-top .dots { display: flex; gap: 4px; }
+    .mock-top .dots i { width: 6px; height: 6px; border-radius: 50%; background: #d8ddea; }
+    .mock-top small { color: #a2aabd; font-family: "Space Grotesk", sans-serif; font-size: 9px; font-weight: 700; letter-spacing: .08em; }
+    .mock-body { padding: 20px; }
+    .mock-eyebrow { color: var(--blue); font-size: 8px; font-weight: 800; letter-spacing: .12em; }
+    .mock-title { margin: 8px 0 14px; font-size: 26px; font-weight: 800; letter-spacing: -.07em; }
+    .mock-input { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; padding: 9px 10px; border: 1px solid #e6e9f2; border-radius: 9px; color: #a0a9ba; font-size: 10px; }
+    .mock-input b { padding: 6px 9px; border-radius: 6px; color: white; background: var(--blue); font-size: 9px; }
+    .mock-row { display: flex; align-items: center; gap: 9px; padding: 10px 0; border-bottom: 1px solid #f0f1f5; font-size: 10px; }
+    .mock-check { width: 15px; height: 15px; border: 1px solid #bfc8dd; border-radius: 5px; }
+    .mock-check.done { border-color: var(--blue); background: var(--blue); }
+    .mock-row.done span { color: #a3aabb; text-decoration: line-through; }
+    .mock-tag { margin-left: auto; padding: 4px 6px; border-radius: 5px; color: var(--mint); background: var(--mint-soft); font-size: 8px; }
+    .mock-search { margin-bottom: 12px; padding: 9px 10px; border: 1px solid #dce9e1; border-radius: 9px; color: #a0acaa; font-size: 10px; }
+    .resource-mock { padding: 13px 0; border-bottom: 1px solid #edf1ee; }
+    .resource-mock:last-child { border-bottom: 0; }
+    .resource-mock .tags { color: var(--mint); font-size: 8px; font-weight: 800; }
+    .resource-mock b { display: block; margin: 6px 0 4px; font-size: 12px; }
+    .resource-mock p { margin: 0; color: #8d9b92; font-size: 9px; line-height: 1.5; }
+    .outcome-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
+    .outcome { padding: 14px 15px; border-radius: 14px; background: #fff; border: 1px solid var(--line); }
+    .outcome strong { display: block; margin-bottom: 4px; font-size: 13px; }
+    .outcome p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+
+    .loop { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin: 38px 0 30px; }
+    .loop-step { position: relative; padding: 0 11px; text-align: center; }
+    .loop-step:not(:last-child)::after { content: "→"; position: absolute; top: 19px; right: -7px; color: #aab4cc; font-family: "Space Grotesk", sans-serif; font-size: 20px; }
+    .loop-number { width: 40px; height: 40px; display: grid; place-items: center; margin: 0 auto 11px; border-radius: 14px; color: var(--blue); background: var(--blue-soft); font-family: "Space Grotesk", sans-serif; font-weight: 700; }
+    .loop-step:nth-child(2) .loop-number, .loop-step:nth-child(4) .loop-number { color: var(--mint); background: var(--mint-soft); }
+    .loop-step:nth-child(3) .loop-number { color: var(--coral); background: var(--coral-soft); }
+    .loop-step b { display: block; margin-bottom: 5px; font-size: 13px; }
+    .loop-step span { color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .two-col { display: grid; grid-template-columns: .9fr 1.1fr; gap: 18px; align-items: start; }
+    .prompt-rule { display: grid; gap: 8px; }
+    .rule-row { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid #eef0f5; }
+    .rule-row:last-child { border-bottom: 0; }
+    .rule-row i { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 8px; color: var(--blue); background: var(--blue-soft); font-family: "Space Grotesk", sans-serif; font-size: 11px; font-style: normal; font-weight: 700; }
+    .rule-row b { display: block; margin-bottom: 2px; font-size: 13px; }
+    .rule-row span { color: var(--muted); font-size: 12px; line-height: 1.55; }
+
+    .tree { margin: 0; padding: 20px; border-radius: 15px; color: #5c6a86; background: #fbfcff; border: 1px solid #e7eaf3; font: 12px/1.8 var(--mono); white-space: pre; overflow: auto; }
+    .tree .folder { color: var(--blue); font-weight: 700; }
+    .tree .note { color: #a0a9bb; }
+    .example-panel { display: grid; gap: 12px; }
+    .example-panel > p { margin: -3px 0 2px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .example-link { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; padding: 15px 16px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-decoration: none; background: #fbfcff; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+    .example-link:hover { transform: translateY(-2px); border-color: #c8d1ee; box-shadow: 0 8px 22px rgba(56,68,108,.08); }
+    .example-link.todo { border-left: 4px solid var(--blue); }
+    .example-link.archive { border-left: 4px solid var(--mint); }
+    .example-link .example-label { display: block; margin-bottom: 5px; color: #9aa5ba; font: 10px "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: .1em; }
+    .example-link strong { display: block; margin-bottom: 4px; font-size: 17px; }
+    .example-link p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .example-link .example-arrow { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: var(--blue); background: var(--blue-soft); font-size: 17px; }
+    .example-link.archive .example-arrow { color: var(--mint); background: var(--mint-soft); }
+    .example-observe { margin: 1px 0 0; padding: 12px 14px; border-radius: 12px; color: #65728d; background: #f6f7fb; font-size: 12px; line-height: 1.6; }
+    .example-observe strong { color: var(--blue); }
+    .idea-layout { display: grid; grid-template-columns: 1.18fr .82fr; gap: 18px; align-items: start; }
+    .idea-code { position: relative; min-width: 0; padding: 20px 22px; border: 1px solid #dfe5f4; border-radius: 18px; background: #f5f7ff; color: #596782; }
+    .idea-code .code-label { display: block; margin-bottom: 12px; color: var(--blue); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+    .idea-code pre { font: 12px/1.78 var(--mono); }
+    .idea-code .key { color: var(--blue); font-weight: 700; }
+    .idea-code .value { color: #4d668d; }
+    .idea-side { display: grid; gap: 12px; }
+    .idea-side .card { padding: 18px 19px; }
+    .idea-side h3 { margin-bottom: 8px; font-size: 16px; }
+    .idea-side p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+    .idea-checklist { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+    .idea-checklist li { display: grid; grid-template-columns: 19px 1fr; gap: 8px; align-items: start; color: #61708d; font-size: 12px; line-height: 1.55; }
+    .idea-checklist li::before { content: "✓"; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 6px; color: var(--blue); background: var(--blue-soft); font-size: 11px; font-weight: 800; }
+    .deploy-track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 28px 0 18px; }
+    .deploy-card { min-height: 145px; padding: 17px; border: 1px solid var(--line); border-top: 4px solid var(--blue); border-radius: 15px; background: white; }
+    .deploy-card:nth-child(2) { border-top-color: var(--mint); }
+    .deploy-card:nth-child(3) { border-top-color: var(--coral); }
+    .deploy-card:nth-child(4) { border-top-color: var(--yellow); }
+    .deploy-card .deploy-no { display: block; margin-bottom: 13px; color: #9da7ba; font: 10px "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: .1em; }
+    .deploy-card h3 { margin-bottom: 5px; font-size: 15px; }
+    .deploy-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .deploy-command { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .deploy-command .code-card { min-height: 122px; }
+    .problem-lead { margin: -8px 0 19px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .problem-request { margin-top: 16px; padding: 15px 17px; border: 1px solid #dbe2f2; border-radius: 15px; background: #f8faff; color: #596782; font: 12px/1.7 var(--mono); }
+    .problem-request strong { display: block; margin-bottom: 7px; color: var(--blue); font: 10px "Noto Sans KR", sans-serif; font-weight: 800; letter-spacing: .12em; }
+    .beginner-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 28px 0 18px; }
+    .beginner-step { min-height: 154px; padding: 18px; border: 1px solid var(--line); border-top: 4px solid var(--blue); border-radius: 15px; background: white; }
+    .beginner-step:nth-child(2) { border-top-color: var(--mint); }
+    .beginner-step:nth-child(3) { border-top-color: var(--coral); }
+    .beginner-step .step-no { display: block; margin-bottom: 12px; color: #9da7ba; font: 10px "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: .1em; }
+    .beginner-step h3 { margin-bottom: 6px; font-size: 16px; }
+    .beginner-step p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .beginner-step code { display: inline-block; margin-top: 10px; padding: 5px 7px; border-radius: 7px; color: #637098; background: #f2f4fa; font: 10px var(--mono); }
+    .beginner-action { display: grid; grid-template-columns: 1.05fr .95fr; gap: 16px; align-items: start; }
+    .beginner-action .prompt, .beginner-action .card { min-height: 205px; }
+    .beginner-action .card.pad { padding: 20px; }
+    .beginner-action h3 { font-size: 17px; }
+    .simple-problems { display: grid; gap: 10px; }
+    .simple-problem { display: grid; grid-template-columns: .78fr 1.22fr; gap: 17px; align-items: start; padding: 15px 17px; border: 1px solid var(--line); border-radius: 15px; background: white; }
+    .simple-problem h3 { margin-bottom: 5px; color: var(--coral); font-size: 15px; }
+    .simple-problem p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .simple-problem .mini-prompt { padding: 11px 13px; border-radius: 11px; color: #596782; background: #f8faff; font: 11px/1.65 var(--mono); }
+    .simple-problem .mini-prompt strong { display: block; margin-bottom: 4px; color: var(--blue); font: 10px "Noto Sans KR", sans-serif; font-weight: 800; letter-spacing: .08em; }
+    .simple-problem > *, .beginner-step, .beginner-action > * { min-width: 0; }
+    .simple-problem p, .simple-problem .mini-prompt, .beginner-step p { overflow-wrap: anywhere; word-break: break-word; }
+    .action-check { padding: 16px 17px; border: 1px solid #dbe2f2; border-radius: 15px; background: #f8faff; }
+    .action-check h3 { margin-bottom: 12px; }
+    .action-check .checklist { gap: 7px; }
+    .action-check .checklist li { font-size: 12px; }
+    .stack-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+    .stack-card { padding: 15px; border-radius: 15px; background: white; border: 1px solid var(--line); }
+    .stack-card .stack-label { display: block; margin-bottom: 6px; color: #a2abbc; font-family: "Space Grotesk", sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+    .stack-card b { display: block; margin-bottom: 4px; font-size: 14px; }
+    .stack-card span { color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .link-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 19px; }
+    .text-link { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: 9px; color: var(--blue); background: var(--blue-soft); font-size: 11px; font-weight: 700; text-decoration: none; }
+    .text-link:hover { text-decoration: underline; }
+
+    .timeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+    .timeline-card { min-height: 124px; padding: 17px; border-top: 3px solid var(--blue); border-radius: 15px; background: white; border-left: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .timeline-card:nth-child(2) { border-top-color: var(--mint); }
+    .timeline-card:nth-child(3) { border-top-color: var(--coral); }
+    .timeline-card:nth-child(4) { border-top-color: var(--yellow); }
+    .timeline-card .time { display: block; margin-bottom: 14px; color: #9fa8ba; font-family: "Space Grotesk", sans-serif; font-size: 10px; font-weight: 700; }
+    .timeline-card b { display: block; margin-bottom: 5px; font-size: 14px; }
+    .timeline-card span { color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .file-flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin: 30px 0 20px; }
+    .file-step { position: relative; min-width: 0; min-height: 185px; padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: white; box-shadow: 0 10px 28px rgba(56,68,108,.055); }
+    .file-step:not(:last-child)::after { content: "→"; position: absolute; top: 74px; right: -16px; z-index: 2; color: #aab4cc; font: 23px "Space Grotesk", sans-serif; }
+    .file-step:nth-child(1) { border-top: 4px solid var(--coral); }
+    .file-step:nth-child(2) { border-top: 4px solid var(--blue); }
+    .file-step:nth-child(3) { border-top: 4px solid var(--mint); }
+    .file-step .file-index { display: block; margin-bottom: 16px; color: #9fa8ba; font: 10px "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: .1em; }
+    .file-step h3 { margin-bottom: 7px; font-size: 18px; }
+    .file-step p { max-width: 100%; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+    .file-step code { display: inline-block; max-width: 100%; margin-top: 11px; padding: 5px 7px; border-radius: 7px; color: #6674ae; background: #f4f6fc; font: 11px var(--mono); overflow-wrap: anywhere; }
+    .file-tip { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+    .file-tip .card { padding: 18px 20px; }
+    .file-tip h3 { margin-bottom: 7px; font-size: 16px; }
+    .file-tip p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .slide[data-title="개발자 모드 왕복"] .loop { margin: 20px 0 18px; }
+    .slide[data-title="개발자 모드 왕복"] .card.pad { padding: 16px; }
+    .slide[data-title="개발자 모드 왕복"] .prompt-rule { gap: 4px; }
+    .slide[data-title="개발자 모드 왕복"] .rule-row { padding: 6px 0; }
+    .inspect-list { display: grid; gap: 3px; }
+    .inspect-row { display: grid; grid-template-columns: 78px 1fr; gap: 9px; align-items: start; padding: 6px 0; border-bottom: 1px solid #eef0f5; }
+    .inspect-row:last-child { border-bottom: 0; }
+    .inspect-row b { color: var(--ink); font-size: 12px; line-height: 1.45; }
+    .inspect-row span { color: var(--muted); font-size: 11px; line-height: 1.55; }
+    .inspect-row code { color: var(--blue); font: 10px/1.5 var(--mono); }
+    .command-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .code-card { position: relative; min-width: 0; padding: 17px 18px; border: 1px solid #e1e6f1; border-radius: 15px; background: #f2f5fb; color: #596782; }
+    .code-card.light-code { color: #596782; background: #f7f8fc; }
+    .code-card .code-label { display: block; margin-bottom: 10px; color: #6d7ec7; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+    .light-code .code-label { color: var(--blue); }
+    pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+    .code-card pre, .prompt pre { font: 12px/1.75 var(--mono); }
+    .copy-button { position: absolute; top: 13px; right: 13px; border: 1px solid #dfe4f1; border-radius: 7px; padding: 5px 8px; color: var(--blue); background: white; font-size: 10px; font-weight: 700; }
+    .copy-button:hover { border-color: #bcc8ea; background: #fbfcff; }
+    .light-code .copy-button { color: var(--blue); background: white; border: 1px solid #dfe4f1; }
+    .note-box { margin-top: 16px; padding: 14px 16px; border-radius: 14px; color: #79611e; background: var(--yellow-soft); font-size: 13px; line-height: 1.65; }
+    .note-box strong { color: #a36b12; }
+
+    .data-layout { display: grid; grid-template-columns: 1fr 1.05fr; gap: 18px; align-items: stretch; }
+    .doc-card { padding: 23px; border: 1px solid #dfe5f4; border-radius: 20px; background: #f1f4ff; color: #566684; box-shadow: 0 12px 34px rgba(77, 95, 151, .08); }
+    .doc-card .doc-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 19px; color: #6d7ec7; font: 11px "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: .1em; }
+    .doc-card pre { font: 14px/2 var(--mono); }
+    .code-key { color: #6578d0; }
+    .code-type { color: #329a7c; }
+    .flow-card { display: grid; align-content: center; gap: 10px; padding: 22px; border-radius: 20px; background: white; border: 1px solid var(--line); }
+    .flow-card h3 { margin-bottom: 2px; }
+    .data-flow { display: grid; gap: 0; margin-top: 6px; }
+    .data-flow-row { display: grid; grid-template-columns: 116px 1fr; gap: 12px; align-items: center; min-height: 48px; padding: 8px 0; border-bottom: 1px solid #eef0f5; }
+    .data-flow-row:last-child { border-bottom: 0; }
+    .data-flow-row b { font-family: var(--mono); font-size: 11px; }
+    .data-flow-row span { color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+    .tag { padding: 5px 8px; border-radius: 7px; color: var(--mint); background: var(--mint-soft); font-size: 10px; font-weight: 700; }
+    .tag.blue { color: var(--blue); background: var(--blue-soft); }
+    .tag.coral { color: var(--coral); background: var(--coral-soft); }
+
+    .prompt { position: relative; padding: 20px 22px; border: 1px solid #dbe2f2; border-radius: 18px; background: #f8faff; }
+    .prompt::before { content: "PROMPT"; display: block; margin-bottom: 11px; color: var(--blue); font-size: 10px; font-weight: 800; letter-spacing: .13em; }
+    .prompt pre { color: #52617d; }
+    .prompt .copy-button { color: var(--blue); background: white; border: 1px solid #dfe4f1; }
+    .step-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+    .step-list li { display: grid; grid-template-columns: 29px 1fr; gap: 10px; align-items: start; padding: 11px 0; border-bottom: 1px solid #eef0f5; }
+    .step-list li:last-child { border-bottom: 0; }
+    .step-list .step-n { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 8px; color: var(--mint); background: var(--mint-soft); font: 11px "Space Grotesk", sans-serif; font-weight: 700; }
+    .step-list b { display: block; margin-bottom: 2px; font-size: 12px; }
+    .step-list span { color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+    .build-step { display: grid; grid-template-columns: 36px 1fr; gap: 13px; padding: 18px 0; border-bottom: 1px solid #eef0f5; }
+    .build-step:last-child { border-bottom: 0; }
+    .build-step .build-no { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 12px; color: white; background: var(--blue); font: 14px "Space Grotesk", sans-serif; font-weight: 700; }
+    .build-step:nth-child(2) .build-no { background: var(--mint); }
+    .build-step:nth-child(3) .build-no { background: var(--coral); }
+    .build-step:nth-child(4) .build-no { background: var(--yellow); color: white; }
+    .build-step b { display: block; margin-bottom: 4px; font-size: 14px; }
+    .build-step p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+    .build-step code { display: inline-block; margin-top: 7px; padding: 4px 7px; border-radius: 6px; color: #637098; background: #f2f4fa; font: 10px var(--mono); }
+    .checklist { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .checklist li { display: flex; align-items: flex-start; gap: 9px; color: #66738e; font-size: 12px; line-height: 1.5; }
+    .checklist li::before { content: "✓"; flex: 0 0 auto; width: 18px; height: 18px; display: grid; place-items: center; margin-top: 1px; border-radius: 6px; color: var(--mint); background: var(--mint-soft); font-size: 11px; font-weight: 800; }
+    .checklist strong { color: var(--ink); }
+
+    .debug-table { width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 17px; background: white; }
+    .debug-row { display: grid; grid-template-columns: 1.1fr 1fr 1.15fr; gap: 0; border-bottom: 1px solid #eef0f5; }
+    .debug-row:last-child { border-bottom: 0; }
+    .debug-row > * { padding: 13px 15px; border-right: 1px solid #eef0f5; font-size: 12px; line-height: 1.6; }
+    .debug-row > *:last-child { border-right: 0; }
+    .debug-head { color: #9aa4b7; background: #fbfcff; font-size: 10px !important; font-weight: 800; letter-spacing: .1em; }
+    .symptom { color: var(--coral); font-weight: 700; }
+    .check-cell { color: var(--muted); }
+    .fix-cell { color: #596784; }
+    .fix-cell code { color: var(--blue); font: 10px var(--mono); }
+    .debug-footer { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 18px; }
+    .debug-tip { padding: 14px; border-radius: 14px; background: var(--blue-soft); }
+    .debug-tip:nth-child(2) { background: var(--mint-soft); }
+    .debug-tip:nth-child(3) { background: var(--coral-soft); }
+    .debug-tip b { display: block; margin-bottom: 4px; font-size: 12px; }
+    .debug-tip span { color: var(--muted); font-size: 12px; line-height: 1.55; }
+
+    .er { display: grid; grid-template-columns: 1fr 90px 1fr 90px 1fr; align-items: center; gap: 0; min-height: 220px; margin-bottom: 18px; }
+    .table-node { padding: 20px; border-radius: 18px; background: white; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(56,68,108,.06); }
+    .table-node.resources { border-top: 4px solid var(--blue); }
+    .table-node.tags { border-top: 4px solid var(--mint); }
+    .table-node.relations { border-top: 4px solid var(--coral); }
+    .table-node .node-label { display: block; margin-bottom: 8px; color: #97a1b5; font: 10px var(--mono); font-weight: 700; }
+    .table-node h3 { margin-bottom: 8px; font-size: 20px; }
+    .field { display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 5px 0; border-bottom: 1px solid #f0f2f6; color: #687691; font: 10px var(--mono); }
+    .field:last-child { border-bottom: 0; }
+    .field i { color: #a7b0c0; font-style: normal; }
+    .relation-line { position: relative; height: 2px; background: #d9dfeb; }
+    .relation-line::before, .relation-line::after { content: ""; position: absolute; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #c4ccdc; }
+    .relation-line::before { left: -2px; }
+    .relation-line::after { right: -2px; }
+    .relation-label { display: block; margin-top: 10px; color: #9ca7bb; font-size: 10px; text-align: center; }
+    .relation-note { padding: 15px 17px; border-radius: 14px; color: #5f6d87; background: #fbfcff; border: 1px dashed #d9e0ef; font-size: 13px; line-height: 1.65; }
+    .relation-note strong { color: var(--coral); }
+
+    .sql-layout { display: grid; grid-template-columns: 1.08fr .92fr; gap: 18px; align-items: start; }
+    .sql-box { padding: 19px; border: 1px solid #e1e6f1; border-radius: 17px; color: #596782; background: #f2f5fb; box-shadow: 0 12px 34px rgba(77, 95, 151, .07); }
+    .sql-box .code-label { display: block; margin-bottom: 10px; color: #6d7ec7; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+    .sql-box pre { font: 11px/1.7 var(--mono); }
+    .sql-box .kw { color: #6578d0; }
+    .sql-box .name { color: #329a7c; }
+    .setup-list { display: grid; gap: 10px; }
+    .setup-row { padding: 14px 15px; border-radius: 13px; background: white; border: 1px solid var(--line); }
+    .setup-row b { display: block; margin-bottom: 4px; font-size: 12px; }
+    .setup-row span { color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .setup-row code { color: var(--mint); font: 10px var(--mono); }
+
+    .query-flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+    .query-step { position: relative; padding: 17px; border-radius: 15px; background: white; border: 1px solid var(--line); }
+    .query-step:not(:last-child)::after { content: "→"; position: absolute; right: -10px; top: 30px; z-index: 2; color: #aab4cc; font-size: 18px; }
+    .query-step .q-no { display: block; margin-bottom: 12px; color: var(--mint); font: 11px var(--mono); font-weight: 700; }
+    .query-step b { display: block; margin-bottom: 5px; font-size: 13px; }
+    .query-step span { color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .query-code { padding: 19px 20px; border-radius: 17px; color: #5f6e89; background: #fbfcff; border: 1px solid #e3e8f2; }
+    .query-code pre { font: 11px/1.75 var(--mono); }
+    .query-code .fn { color: var(--blue); }
+    .query-code .table { color: var(--mint); }
+
+    .verify-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .verify-card { padding: 20px; border-radius: 18px; background: white; border: 1px solid var(--line); }
+    .verify-card h3 { margin-bottom: 13px; font-size: 16px; }
+    .verify-card.todo-card-small { border-top: 4px solid var(--blue); }
+    .verify-card.archive-card-small { border-top: 4px solid var(--mint); }
+    .verify-line { display: flex; align-items: flex-start; gap: 9px; padding: 8px 0; border-bottom: 1px solid #eef0f5; color: #66738e; font-size: 12px; line-height: 1.6; }
+    .verify-line:last-child { border-bottom: 0; }
+    .verify-line i { color: var(--mint); font-style: normal; }
+    .env-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .env-chip { padding: 8px 10px; border-radius: 8px; color: #687691; background: #f6f7fb; font: 10px var(--mono); }
+    .env-chip.secret { color: var(--coral); background: var(--coral-soft); }
+    .deploy-flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 18px; }
+    .deploy-step { padding: 13px; border-radius: 13px; text-align: center; background: #fbfcff; border: 1px solid var(--line); }
+    .deploy-step b { display: block; margin-bottom: 4px; font-size: 12px; }
+    .deploy-step span { color: var(--muted); font-size: 10px; line-height: 1.4; }
+
+    .finish-grid { display: grid; grid-template-columns: .95fr 1.05fr; gap: 18px; align-items: stretch; }
+    .finish-panel { padding: 23px; border-radius: 20px; background: white; border: 1px solid var(--line); }
+    .finish-panel h3 { margin-bottom: 14px; font-size: 18px; }
+    .finish-panel .big-number { display: block; margin-bottom: 8px; color: var(--blue); font: 48px "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: -.08em; }
+    .finish-panel p { margin-bottom: 18px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .finish-steps { display: grid; gap: 9px; }
+    .finish-step { display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 10px; background: #fbfcff; color: #5f6d87; font-size: 12px; }
+    .finish-step b { color: var(--blue); font: 11px var(--mono); }
+    .final-callout { display: grid; align-content: center; min-height: 100%; padding: 30px; border-radius: 20px; background: linear-gradient(135deg, #eef1ff, #f4fbf7); border: 1px solid #dde4f4; }
+    .final-callout h3 { max-width: 470px; margin-bottom: 12px; font-size: 28px; }
+    .final-callout p { max-width: 470px; margin-bottom: 20px; color: #65728d; font-size: 13px; line-height: 1.7; }
+    .final-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .primary-link { display: inline-flex; align-items: center; gap: 7px; padding: 10px 13px; border-radius: 9px; color: white; background: var(--blue); font-size: 11px; font-weight: 800; text-decoration: none; }
+    .secondary-link { display: inline-flex; align-items: center; gap: 7px; padding: 10px 13px; border-radius: 9px; color: var(--mint); background: white; border: 1px solid #d7e9df; font-size: 11px; font-weight: 800; text-decoration: none; }
+
+    .bottom-nav { height: 56px; display: flex; align-items: center; gap: 9px; padding: 0 34px; border-top: 1px solid rgba(216,221,234,.78); background: rgba(255,255,255,.83); backdrop-filter: blur(14px); }
+    .nav-button { width: 34px; height: 34px; border: 1px solid #e0e4ee; border-radius: 10px; color: #687691; background: white; font-size: 17px; line-height: 1; }
+    .nav-button:hover { border-color: #bbc5e2; color: var(--blue); }
+    .nav-button:disabled { cursor: not-allowed; opacity: .4; }
+    .progress { flex: 1; height: 4px; margin: 0 10px; overflow: hidden; border-radius: 99px; background: #e8ebf3; }
+    .progress-bar { height: 100%; width: 7.69%; border-radius: inherit; background: linear-gradient(90deg, var(--blue), #8d9be4); transition: width .35s ease; }
+    .nav-hint { color: #a0a8b9; font-size: 10px; }
+    .overview-button { border: 0; color: var(--blue); background: transparent; font-size: 11px; font-weight: 800; }
+    .toast { position: fixed; left: 50%; bottom: 74px; z-index: 20; transform: translate(-50%, 15px); opacity: 0; pointer-events: none; padding: 10px 14px; border-radius: 10px; color: white; background: rgba(51,65,101,.94); font-size: 11px; transition: opacity .2s, transform .2s; }
+    .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 850px) {
+      body { overflow-x: hidden; overflow-y: auto; }
+      .topbar { padding: 0 18px; }
+      .topbar-meta span:not(.status-dot) { display: none; }
+      #deck { height: auto; }
+      .slide { position: relative; inset: auto; min-height: calc(100vh - 124px); padding: 42px 22px 64px; opacity: 1; transform: none; pointer-events: auto; display: none; }
+      .slide.is-active { display: block; }
+      .slide-inner, .doc-card, .flow-card, .code-card, .sql-box, .query-code { min-width: 0; max-width: 100%; }
+      .slide { overflow-x: hidden; }
+      .doc-card .doc-title { flex-wrap: wrap; }
+      .hero-title .line, h1, h2 { overflow-wrap: anywhere; word-break: break-all; }
+      .hero { display: none; }
+      .hero.is-active { display: grid; }
+      .hero-grid, .two-col, .data-layout, .sql-layout, .finish-grid, .idea-layout, .deploy-command, .beginner-action { grid-template-columns: 1fr; }
+      .slide-heading-row { display: block; margin-bottom: 22px; }
+      .heading-side { margin-top: 12px; }
+      .loop { grid-template-columns: 1fr; gap: 0; margin-top: 20px; }
+      .loop-step { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; padding: 9px 0; text-align: left; }
+      .loop-step:not(:last-child)::after { content: "↓"; top: 45px; right: auto; left: 13px; font-size: 15px; }
+      .loop-number { margin: 0; }
+      .result-grid, .command-grid, .split, .verify-grid { grid-template-columns: 1fr; }
+      .file-flow, .file-tip { grid-template-columns: 1fr; min-width: 0; width: 100%; }
+      .file-step { width: calc(100vw - 44px); max-width: calc(100vw - 44px); overflow: hidden; }
+      .file-step p, .file-step h3 { word-break: break-all; }
+      .file-step:not(:last-child)::after { content: "↓"; top: auto; right: auto; bottom: -18px; left: calc(50% - 7px); font-size: 17px; }
+      .timeline, .stack-grid, .outcome-strip, .debug-footer, .deploy-flow, .deploy-track, .beginner-steps { grid-template-columns: 1fr 1fr; }
+      .er { grid-template-columns: 1fr; gap: 7px; }
+      .relation-line { width: 2px; height: 22px; margin: 0 auto; }
+      .relation-line::before, .relation-line::after { left: -4px; }
+      .relation-line::after { top: auto; bottom: -4px; }
+      .relation-label { display: none; }
+      .query-flow { grid-template-columns: 1fr 1fr; }
+      .query-step:not(:last-child)::after { display: none; }
+      .debug-row { grid-template-columns: 1fr; }
+      .debug-row > * { border-right: 0; border-bottom: 1px solid #eef0f5; }
+      .debug-row > *:last-child { border-bottom: 0; }
+      .simple-problem { grid-template-columns: 1fr; gap: 10px; }
+      .bottom-nav { position: sticky; bottom: 0; z-index: 10; padding: 0 18px; }
+      .nav-hint { display: none; }
+    }
+    @media (max-width: 540px) {
+      h1 { font-size: 38px; }
+      h2 { font-size: 34px; }
+      .app-pair, .timeline, .stack-grid, .outcome-strip, .debug-footer, .deploy-flow, .deploy-track, .beginner-steps, .query-flow { grid-template-columns: 1fr; }
+      .hero-side { border-top: 2px solid #dce2f7; border-left: 0; padding: 18px 0 0; }
+      .data-flow-row { grid-template-columns: 98px 1fr; }
+      .mock-title { font-size: 23px; }
+      .topbar { height: 58px; }
+      .bottom-nav { height: 52px; }
+      #deck { height: calc(100vh - 110px); }
+      .slide { min-height: calc(100vh - 110px); }
+    }
+
+    @media print {
+      body { overflow: visible; background: white; }
+      .backdrop, .topbar, .bottom-nav, .toast, .copy-button, .link-row { display: none !important; }
+      #deck { height: auto; }
+      .slide, .slide.is-active { position: relative; inset: auto; display: block; min-height: 190mm; page-break-after: always; opacity: 1; transform: none; pointer-events: auto; padding: 20mm 15mm; }
+      .slide:last-child { page-break-after: auto; }
+      .card, .mock-window, .doc-card, .code-card, .sql-box { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="backdrop" aria-hidden="true">
+      <div class="grid-dots"></div>
+      <svg class="blob blob-a" viewBox="0 0 500 460" preserveAspectRatio="none"><path id="blobPathA" d="M88,55 C178,-4 323,22 400,107 C479,195 460,319 365,382 C276,442 122,430 49,346 C-22,264 -10,117 88,55Z"></path></svg>
+      <svg class="blob blob-b" viewBox="0 0 500 460" preserveAspectRatio="none"><path id="blobPathB" d="M91,101 C155,16 295,11 386,72 C477,132 498,275 425,360 C352,446 191,456 93,388 C-6,320 23,192 91,101Z"></path></svg>
+    </div>
+
+    <header class="topbar">
+      <a class="brand" href="#1" aria-label="첫 슬라이드로 이동"><span class="brand-mark">↗</span><span>VIBE BUILD / FIELD GUIDE</span></a>
+      <div class="topbar-meta"><span><i class="status-dot"></i> 밝은 화면 · 실습용</span><span class="slide-counter" id="slideCounter">01 / 13</span></div>
+    </header>
+
+    <main id="deck" aria-live="polite">
+      <section class="slide hero is-active" data-title="시작하기">
+        <div class="slide-inner">
+          <div class="slide-kicker">GUIDE · 01 / 13</div>
+          <h1 class="hero-title"><span class="line">데이터를 저장하는 앱,</span><span class="line soft-line">천천히 따라해보기</span></h1>
+          <p class="lead">강의가 끝난 뒤 이 가이드만 보고 따라 하도록 구성했습니다.<br />먼저 <strong class="accent">todo</strong>로 CRUD를 익히고, 다음 <strong class="accent-mint">archive</strong>로 관계형 데이터를 연결합니다.</p>
+          <div class="hero-grid">
+            <div class="app-pair">
+              <article class="app-card todo"><div class="mini-label"><span>01 · FIREBASE</span><span class="mini-icon">✓</span></div><h3>Todo</h3><p>로그인한 사용자의 할 일을<br />추가 · 완료 · 수정 · 삭제</p></article>
+              <article class="app-card archive"><div class="mini-label"><span>02 · SUPABASE</span><span class="mini-icon">⌁</span></div><h3>Archive</h3><p>자료 · 태그 · 연결 테이블<br />검색 · 필터 · 자료 관리</p></article>
+            </div>
+            <div class="hero-side"><strong>이 슬라이드의 사용법</strong><p>한 장씩 넘기며 <b>요청 → 실행 → 확인</b>을 반복하세요. 코드보다 먼저 데이터와 완료 기준을 확인합니다.</p></div>
+          </div>
+          <p class="keyboard-hint"><kbd>←</kbd> <kbd>→</kbd> 슬라이드 이동 &nbsp; <kbd>Space</kbd> 다음 장 &nbsp; <kbd>O</kbd> 목차</p>
+        </div>
+      </section>
+
+      <section class="slide" data-title="완성 장면">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">START WITH THE RESULT · 02 / 13</div><h2>오늘 만들 결과물을<br /><span class="accent">먼저 눈에 익히기</span></h2></div><p class="heading-side">AI에게 바로 코드를 시키기 전에, 사용자가 무엇을 보고 무엇을 누르는지 한 문장으로 말해 봅니다.</p></div>
+          <div class="result-grid">
+            <div class="mock-window"><div class="mock-top"><div class="dots"><i></i><i></i><i></i></div><small>TODO / FIREBASE</small></div><div class="mock-body"><span class="mock-eyebrow">PLAN YOUR DAY</span><div class="mock-title">오늘 할 일</div><div class="mock-input"><span>할 일을 입력하세요</span><b>추가</b></div><div class="mock-row"><i class="mock-check"></i><span>강의 자료 정리하기</span><span class="mock-tag">오늘</span></div><div class="mock-row done"><i class="mock-check done">✓</i><span>Firebase 연결 확인</span></div><div class="mock-row"><i class="mock-check"></i><span>배포 전 체크리스트</span></div></div></div>
+            <div class="mock-window"><div class="mock-top"><div class="dots"><i></i><i></i><i></i></div><small>ARCHIVE / SUPABASE</small></div><div class="mock-body"><span class="mock-eyebrow" style="color:var(--mint)">RESOURCE ARCHIVE</span><div class="mock-title">수업 자료 아카이브</div><div class="mock-search">⌕ &nbsp; React 자료를 검색해 보세요</div><div class="resource-mock"><div class="tags">#React &nbsp; #Frontend</div><b>React로 첫 화면 만들기</b><p>컴포넌트와 상태의 기본 개념을 익히는 자료</p></div><div class="resource-mock"><div class="tags">#Database &nbsp; #Supabase</div><b>데이터베이스 시작하기</b><p>테이블과 Data API 연결 흐름을 익히는 자료</p></div></div></div>
+          </div>
+          <div class="outcome-strip"><div class="outcome"><strong>저장</strong><p>새로고침 후에도 데이터가 남는다.</p></div><div class="outcome"><strong>조회</strong><p>DB에서 다시 읽어 화면에 보여 준다.</p></div><div class="outcome"><strong>검증</strong><p>화면 · Console · DB를 함께 확인한다.</p></div></div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="아이디어 파일">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">THINK IN FILES · 03 / 13</div><h2>아이디어를 파일로 옮긴 뒤<br /><span class="accent-coral">코드 생성 요청</span></h2></div><p class="heading-side">머릿속 생각을 바로 코드로 번역하지 않습니다. AI가 읽을 수 있는 짧은 문서로 목표·순서·화면을 먼저 고정합니다.</p></div>
+          <div class="file-flow"><article class="file-step"><span class="file-index">01 · SCOPE</span><h3>idea.txt</h3><p>꼭 필요한 기능은 무엇인지, 원하는 디자인은 무엇인지 텍스트 파일로 정리하기</p><code>목적 · 기능</code></article><article class="file-step"><span class="file-index">02 · PLAN + DESIGN</span><h3>plan.md · design.md</h3><p>idea 텍스트 파일을 기반으로 문서 작성 요청하기</p><code>제작계획 · 기술스택 · 디자인</code></article><article class="file-step"><span class="file-index">03 · BUILD REQUEST</span><h3>코드 생성 요청</h3><p>AI에게 plan.md, design.md를 기준으로 코드 작성 요청</p><code>생성 → 실행 → 확인</code></article></div>
+          <div class="file-tip"><div class="card"><h3>파일별 핵심 정리</h3><p><strong class="accent-coral">idea.txt</strong> 이 앱은 누구의 어떤 문제를 해결하는지 구체화<br /><strong class="accent">plan.md</strong> 무엇을 어떤 순서와 기술로 제작할지 명료화<br /><strong class="accent-mint">design.md</strong> 디자인 스타일 설정 및 일관성 유지</p></div><div class="prompt"><button class="copy-button" data-copy-target="file-prompt">복사</button><pre id="file-prompt">현재 폴더의 idea.txt 내용을 기반으로 plan.md, design.md를 만들어 줘.
+
+plan.md, design.md 파일 내용에 맞춰 웹앱을 제작해줘.</pre></div></div>
+          <p class="section-note"><strong>핵심</strong> 아이디어를 잘 정리합니다. 기술 스택에 대한 이론을 알고 있다면 방향을 정하기 더 좋습니다.</p>
+        </div>
+      </section>
+
+      <section class="slide" data-title="개발자 모드 왕복">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">THE VIBE CODING LOOP · 04 / 13</div><h2>개발자 모드를 켜고<br /><span class="accent-coral">확인 · 수정 반복</span></h2></div><p class="heading-side">AI 코딩 도구와 브라우저 개발자 도구를 함께 열어 둡니다. Console 에러가 뜰 경우 복사-붙여넣기하여 수정을 요청합니다.</p></div>
+          <div class="loop"><div class="loop-step"><div class="loop-number">01</div><div><b>작업 요청</b><span>이번 기능과 완료 기준을 짧게 말하기</span></div></div><div class="loop-step"><div class="loop-number">02</div><div><b>개발자 모드 ON</b><span>AI 도구 + 브라우저 Console을 열어 두기</span></div></div><div class="loop-step"><div class="loop-number">03</div><div><b>실행</b><span>로컬 서버(npm run dev)로 테스트</span></div></div><div class="loop-step"><div class="loop-number">04</div><div><b>확인</b><span>화면 조작 · Console 확인</span></div></div><div class="loop-step"><div class="loop-number">05</div><div><b>수정 요청</b><span>관찰한 증상과 원하는 결과를 다시 전달</span></div></div></div>
+          <div class="two-col"><div class="card pad"><div class="mini-heading"><h3>확인해 볼 요소 5가지</h3><span>DEVTOOLS</span></div><div class="inspect-list"><div class="inspect-row"><b>화면 동작</b><span>어떤 순서로 문제가 재현되는가? <code>“체크 후 목록이 갱신되지 않아. 클릭부터 상태 변경까지 점검해 줘.”</code></span></div><div class="inspect-row"><b>Console</b><span>빨간 에러·파일명·라인은 무엇인가? <code>“이 에러의 원인과 수정할 파일만 설명해 줘.”</code></span></div><div class="inspect-row"><b>Network</b><span>요청 상태·URL·payload가 정상인가? <code>“저장 요청이 400이야. 요청 body와 DB 규칙을 확인해 줘.”</code></span></div><div class="inspect-row"><b>Elements</b><span>실제 텍스트·클래스·CSS가 맞는가? <code>“버튼이 잘려 보여. 해당 요소의 width와 overflow를 점검해 줘.”</code></span></div><div class="inspect-row"><b>Application / DB</b><span>저장값·새로고침·권한이 맞는가? <code>“저장 후 새로고침하면 사라져. 조회 흐름과 Rules를 점검해 줘.”</code></span></div></div></div><div class="card pad"><div class="mini-heading"><h3>수정 요청 문장 만들기</h3><span>REQUEST</span></div><p style="margin:0 0 16px;font-size:22px;line-height:1.45;letter-spacing:-.06em;">“코드 작성”보다<br /><span class="accent">“확인한 사실”</span>을 전달한다.</p><div class="note-box" style="margin-top:0"><strong>수정 요청 공식</strong><br />증상 + 확인한 위치 + 원하는 결과<br /><br />예) “Console에는 오류가 없지만 Network의 저장 요청이 400입니다. 입력값 검증과 Supabase insert 흐름을 확인해, 정상 저장되도록 수정해 줘.”</div></div></div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="현재 폴더">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">START NOW · 05 / 13</div><h2>프로젝트<br /><span class="accent">예제 살펴보기</span></h2></div><p class="heading-side">새로 만들기 전에 완성된 예제를 직접 열어 봅니다. 사용자의 행동과 화면의 변화를 관찰한 뒤, 같은 순서로 내 앱을 요청합니다.</p></div>
+          <div class="two-col"><div class="card pad example-panel"><div class="mini-heading"><h3>예제 살펴보기</h3><span>OPEN APP</span></div><p>아래 앱에 들어가 실제로 눌러 보세요. “무엇을 눌렀고, 무엇이 바뀌었는가?”를 메모하면 다음 코드 생성 요청이 구체적이 됩니다.</p><a class="example-link todo" href="https://ai-edu-todo-260813.web.app" target="_blank" rel="noopener noreferrer"><div><span class="example-label">01 · FIREBASE</span><strong>Todo 앱 열기</strong><p>회원가입 → 할 일 추가 → 완료·수정·삭제 → 달력 뷰</p></div><span class="example-arrow">↗</span></a><a class="example-link archive" href="https://archive-eight-lemon.vercel.app" target="_blank" rel="noopener noreferrer"><div><span class="example-label">02 · SUPABASE</span><strong>Archive 앱 열기</strong><p>로그인 → 자료 등록 → 검색·태그 필터 → 자료 관리</p></div><span class="example-arrow">↗</span></a><div class="example-observe"><strong>살펴볼 것</strong><br />입력값이 어디에 저장되는지, 새로고침 후 무엇이 남는지, 어떤 버튼이 DB와 연결되는지 확인합니다.</div></div><div><div class="stack-grid" style="margin-top:0;grid-template-columns:1fr"><div class="stack-card"><span class="stack-label">TODO</span><b>React + Vite + Firebase</b><span>이메일/비밀번호 인증 · Firestore 실시간 목록 · 사용자별 `ownerId` 규칙</span></div><div class="stack-card"><span class="stack-label">ARCHIVE</span><b>React + Vite + Supabase</b><span>Auth · PostgreSQL · RLS · 자료/태그/연결 테이블 · 검색/필터</span></div><div class="stack-card"><span class="stack-label">SHARED</span><b>환경변수는 코드 밖에</b><span>`.env.local`은 로컬 전용. 커밋하지 않고, 브라우저에 넣으면 안 되는 secret은 사용하지 않습니다.</span></div></div></div></div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Todo idea.txt">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">TODO · IDEA.TXT · 06 / 13</div><h2>(예시) Todo 앱<br /><span class="accent">핵심 기능 정리</span></h2></div><p class="heading-side">아래 내용을 todo/idea.txt에 붙여 넣고, AI에게 먼저 읽어 달라고 요청합니다. 기능의 범위와 완료 기준이 한 번에 전달됩니다.</p></div>
+          <div class="idea-layout"><div class="idea-code"><span class="code-label">TODO / idea.txt</span><button class="copy-button" data-copy-target="todo-idea">복사</button><pre id="todo-idea">앱 이름: 로그인 기반 할 일 관리 앱
+
+목적:
+로그인한 사용자가 자신의 할 일을 저장하고,
+완료 여부와 마감일을 관리할 수 있는 웹앱을 만든다.
+
+핵심 기능:
+1. 이메일 회원가입, 로그인, 로그아웃
+2. 할 일 추가: 제목과 마감일 입력
+3. 목록 조회: 로그인한 사용자의 할 일만 표시
+4. 완료 전환: 체크하면 completed 상태 변경
+5. 수정과 삭제: 제목·마감일 수정, 할 일 삭제
+6. 화면 전환: 목록 뷰와 달력 뷰
+7. 새로고침 후에도 데이터 유지
+
+Firestore 데이터:
+todos/{todoId}
+- title: string
+- dueDate: string (YYYY-MM-DD 또는 빈 문자열)
+- completed: boolean
+- ownerId: string
+- createdAt: timestamp
+
+보안과 완료 기준:
+- 모든 문서에 로그인한 사용자의 ownerId를 저장한다.
+- 다른 사용자의 문서는 읽기·수정·삭제할 수 없어야 한다.
+- 추가·조회·완료·수정·삭제와 새로고침 유지가 동작하면 1차 완료다.
+
+이번 범위에서 제외:
+공유 할 일, 파일 업로드, 알림, 관리자 화면</pre></div><div class="idea-side"><div class="card"><h3>AI에게 이어서 요청할 내용</h3><p>idea.txt를 먼저 읽고 plan.md에는 구현 순서와 변경 파일을, design.md에는 화면 구조와 상태를 정리해 달라고 요청합니다.</p></div><div class="card"><h3>이 파일의 역할</h3><ul class="idea-checklist"><li>기능을 “필수”와 “나중에”로 나눈다.</li><li>저장할 필드와 사용자별 권한을 고정한다.</li><li>완료 기준을 버튼 행동으로 표현한다.</li><li>코드 생성 전에 범위를 합의한다.</li></ul></div><div class="note-box" style="margin-top:0"><strong>복사 후 첫 문장</strong><br />“현재 폴더의 todo/idea.txt를 읽고, 이 범위 안에서만 제작 계획을 세워 줘.”</div></div></div>
+        </div>
+      </section>
+
+<section class="slide" data-title="Firebase 배포">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">TODO · FIREBASE · 07 / 13</div><h2>Todo 배포는<br /><span class="accent">이 순서만 따라 하기</span></h2></div><p class="heading-side">처음에는 설정을 외우지 않아도 됩니다. 빌드 확인 → Firebase 로그인 → 배포 → 브라우저 확인 순서로 진행합니다.</p></div>
+          <div class="beginner-steps"><div class="beginner-step"><span class="step-no">01 · BUILD</span><h3>빌드가 되는지 확인</h3><p>배포 전에 로컬에서 앱을 묶어 봅니다. 오류가 나오면 배포하지 말고 에이전트에게 먼저 보여 주세요.</p><code>npm run build</code></div><div class="beginner-step"><span class="step-no">02 · LOGIN</span><h3>Firebase에 로그인</h3><p>브라우저가 열리면 Firebase 계정으로 로그인하고, 이 앱이 사용할 프로젝트를 선택합니다.</p><code>firebase login</code></div><div class="beginner-step"><span class="step-no">03 · DEPLOY</span><h3>배포하고 직접 확인</h3><p>에이전트가 확인한 기존 설정으로 Hosting과 Rules를 올린 뒤, 배포 URL에서 한 번 더 눌러 봅니다.</p><code>firebase deploy</code></div></div>
+          <div class="beginner-action"><div class="prompt"><button class="copy-button" data-copy-target="todo-deploy-prompt">복사</button><pre id="todo-deploy-prompt">현재 todo 앱을 Firebase에 배포하고 싶어.
+먼저 todo 폴더의 package.json, firebase.json, firestore.rules를 읽어 줘.
+
+1) 빌드해 줘.
+2) Firebase CLI로 직접 배포해줘. 설치나 로그인 안 되어있으면 설치해주고 로그인 안내해 줘.
+3) 기존 설정을 유지한 채 Hosting과 Firestore Rules를 배포해 줘.
+
+자동 배포가 안 될 경우
+(선택1) 내가 터미널에 입력할 명령어를 순서대로 자세히 알려 줘.
+(선택2) 콘솔에서 직접 배포하는 방법을 초보자 입장에서 자세히 알려줘.</pre></div><div class="action-check"><h3>내가 할 일</h3><ul class="checklist"><li><strong>todo 폴더</strong>에서 터미널을 연다.</li><li>프롬프트를 에이전트에게 보내고, 명령어를 한 줄씩 실행한다.</li><li>배포 URL에서 로그인 → 할 일 추가 → 새로고침을 확인한다.</li><li>다른 계정으로 타인의 할 일이 보이지 않는지 확인한다.</li></ul><div class="note-box"><strong>중요</strong><br />현재 프로젝트에 이미 Firebase 설정이 있다면 <code>firebase init</code>을 먼저 실행하지 않습니다.</div></div></div>
+        </div>
+      </section>
+
+<section class="slide" data-title="Todo 문제 해결">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">TODO · IF IT BREAKS · 08 / 13</div><h2>Todo가 안 되면<br /><span class="accent-coral">이 순서로 물어보기</span></h2></div><p class="heading-side">에러를 보고 바로 코드를 고치지 않습니다. 먼저 “어디까지 됐는지”를 확인하고, 그 사실을 에이전트에게 보냅니다.</p></div>
+          <div class="simple-problems"><div class="simple-problem"><div><h3>화면 또는 로그인이 안 됨</h3><p>터미널 오류와 Firebase Auth Console, 브라우저 Console에서 상태를 확인합니다.</p></div><div class="mini-prompt"><strong>에이전트에게</strong>“화면이 안 열리거나 로그인 후 비어 있어. 터미널 오류와 authReady·user 상태를 읽고 원인만 설명해 줘.”</div></div><div class="simple-problem"><div><h3>추가·저장이 실패함</h3><p>Console 오류와 Firestore todos 문서, Rules의 사용자 UID 조건을 차례로 봅니다.</p></div><div class="mini-prompt"><strong>에이전트에게</strong>“추가 버튼을 눌렀지만 문서가 없어. 환경변수 → 초기화 → addDoc → Rules 순서로 점검해 줘.”</div></div><div class="simple-problem"><div><h3>새로고침하면 사라짐</h3><p>저장된 문서와 목록 조회 쿼리가 같은 컬렉션을 보는지 확인합니다.</p></div><div class="mini-prompt"><strong>에이전트에게</strong>“저장은 성공했지만 새로고침 후 목록이 비어 있어. 저장 경로와 조회 쿼리를 비교해 줘.”</div></div></div>
+          <div class="beginner-action" style="margin-top:16px"><div class="prompt"><button class="copy-button" data-copy-target="todo-problem-prompt">복사</button><pre id="todo-problem-prompt">Todo 앱에서 문제가 생겼어.
+증상: 추가 버튼을 눌러도 목록이 바뀌지 않아.
+확인한 것: Console 오류 없음, Firestore todos 문서 없음.
+원하는 결과: 로그인한 사용자의 문서가 생성되고 목록에 표시되게 해 줘.
+먼저 원인과 확인 순서를 설명하고, 수정은 한 파일씩 진행해 줘.</pre></div><div class="action-check"><h3>문제 보고할 때 같이 보내기</h3><ul class="checklist"><li>화면에서 누른 순서</li><li>Console의 에러 문장</li><li>확인한 Firebase 위치</li><li>원하는 결과</li></ul></div></div>
+        </div>
+      </section>
+
+<section class="slide" data-title="Archive idea.txt">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">ARCHIVE · IDEA.TXT · 09 / 13</div><h2>(예시) Archive 앱<br /><span class="accent-mint">핵심 기능 정리</span></h2></div><p class="heading-side">자료를 저장하고 찾는 앱입니다. 처음에는 기능과 저장할 데이터만 정하고, 관계 설명은 에이전트에게 쉽게 풀어 달라고 요청합니다.</p></div>
+          <div class="idea-layout"><div class="idea-code"><span class="code-label">ARCHIVE / idea.txt</span><button class="copy-button" data-copy-target="archive-idea">복사</button><pre id="archive-idea">앱 이름: 수업 자료 아카이브
+
+목표:
+수업 자료의 제목·설명·URL을 저장하고,
+검색과 태그로 필요한 자료를 빠르게 찾는다.
+
+사용자가 할 일:
+1. 회원가입·로그인·로그아웃
+2. 자료 목록 보기
+3. 제목·설명으로 검색하기
+4. 태그를 눌러 자료 좁혀 보기
+5. 자료 URL 열기
+6. 내 자료 등록·수정·삭제
+7. 새로고침 후에도 자료 유지
+
+저장할 데이터:
+resources: 제목, URL, 설명, 작성자
+tags: 태그 이름
+resource_tags: 자료와 태그의 연결
+
+완료 기준:
+- 자료 하나에 태그 여러 개를 붙일 수 있다.
+- 검색과 태그 필터가 동작한다.
+- 로그인한 작성자만 자기 자료를 수정·삭제한다.
+- 새로고침 후에도 같은 자료가 보인다.
+
+이번에는 만들지 않기:
+파일 업로드, 댓글, 즐겨찾기, 관리자 화면</pre></div><div class="idea-side"><div class="card"><h3>복사 후 첫 요청</h3><p>idea.txt를 읽은 뒤, 바로 코드를 만들지 말고 테이블과 화면에 필요한 데이터를 쉬운 예시로 설명하게 합니다.</p><div class="prompt" style="margin-top:12px;padding:14px 15px"><button class="copy-button" data-copy-target="archive-first-prompt">복사</button><pre id="archive-first-prompt">현재 archive/idea.txt를 읽어 줘.
+resources, tags, resource_tags가 어떤 역할인지
+“자료 1개에 태그 2개” 예시로 설명해 줘.
+그 다음 1차 기능과 확인 순서를 5줄로 정리해 줘.
+아직 코드는 작성하지 마.</pre></div></div><div class="card"><h3>먼저 성공할 것</h3><ul class="idea-checklist"><li>자료 목록이 보인다.</li><li>검색어로 자료가 줄어든다.</li><li>태그를 누르면 연결 자료만 남는다.</li><li>새로고침해도 자료가 다시 보인다.</li></ul></div></div></div>
+        </div>
+      </section>
+
+<section class="slide" data-title="Vercel Supabase 배포">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">ARCHIVE · VERCEL + SUPABASE · 10 / 13</div><h2>Archive 배포는<br /><span class="accent-mint">두 곳만 확인하기</span></h2></div><p class="heading-side">Supabase는 자료를 저장하고, Vercel은 화면을 보여 줍니다. 각 역할을 한 번씩 확인한 뒤 배포합니다.</p></div>
+          <div class="beginner-steps"><div class="beginner-step"><span class="step-no">01 · SUPABASE</span><h3>데이터가 준비됐는지 확인</h3><p>Supabase Dashboard에서 resources·tags·resource_tags가 있고, 로그인 사용자의 권한이 켜져 있는지 봅니다.</p><code>Table Editor → Policies</code></div><div class="beginner-step"><span class="step-no">02 · VERCEL ENV</span><h3>공개 설정 2개 넣기</h3><p>Vercel 프로젝트의 Preview와 Production에 URL과 publishable key를 입력합니다.</p><code>VITE_SUPABASE_URL</code></div><div class="beginner-step"><span class="step-no">03 · DEPLOY</span><h3>배포하고 직접 확인</h3><p>빌드가 성공한 뒤 Vercel URL에서 로그인·조회·검색·등록을 차례로 눌러 봅니다.</p><code>vercel --prod</code></div></div>
+          <div class="beginner-action"><div class="prompt"><button class="copy-button" data-copy-target="archive-deploy-prompt">복사</button><pre id="archive-deploy-prompt">현재 archive 앱을 Vercel + Supabase로 배포하고 싶어.
+먼저 package.json, supabase/migrations, src/supabase.js를 읽어 줘.
+
+1) npm run build가 되는지 확인해 줘.
+2) Vercel + Supabase 조합으로 배포해 줘.
+3) 플러그인을 사용하고 필요하면 CLI를 직접 설치해서 사용해도 돼.
+
+각 단계의 명령어와 내가 Dashboard에서 할 일을 한 번에 하나씩 알려 줘.
+내가 실행 결과를 보내면 다음 단계로 넘어가.
+자동 배포가 안 된다면 내가 수동으로 배포하는 방법을 매우 자세히 안내해줘.</pre></div><div class="action-check"><h3>내가 할 일</h3><ul class="checklist"><li><strong>archive 폴더</strong>에서 먼저 로컬 화면을 실행한다.</li><li>Supabase 테이블과 RLS를 확인한 뒤 Vercel 환경변수를 넣는다.</li><li>Preview에서 로그인 → 자료 조회 → 검색·태그 → 등록을 확인한다.</li><li>문제가 없을 때만 Production 배포를 누른다.</li></ul><div class="note-box"><strong>중요</strong><br />기존 migration과 RLS가 있다면 새로 만들지 말고, 에이전트에게 먼저 읽고 설명하게 합니다.</div></div></div>
+        </div>
+      </section>
+
+<section class="slide" data-title="Archive 문제 해결">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">ARCHIVE · IF IT BREAKS · 11 / 13</div><h2>Archive가 안 되면<br /><span class="accent-coral">한 곳씩 확인하기</span></h2></div><p class="heading-side">브라우저와 Supabase Dashboard를 번갈아 보며, 연결 → 자료 → 태그 순서로 좁혀 갑니다.</p></div>
+          <div class="simple-problems"><div class="simple-problem"><div><h3>화면에 연결 오류</h3><p>Vercel 또는 로컬 환경변수 이름과 앱의 Supabase 초기화 파일을 비교합니다.</p></div><div class="mini-prompt"><strong>에이전트에게</strong>“VITE_SUPABASE_URL과 VITE_SUPABASE_PUBLISHABLE_KEY 이름을 코드와 비교해, 연결이 끊기는 원인만 찾아 줘.”</div></div><div class="simple-problem"><div><h3>목록이 비거나 등록이 안 됨</h3><p>resources 자료, 로그인 상태, created_by 값, SELECT·INSERT 권한을 순서대로 확인합니다.</p></div><div class="mini-prompt"><strong>에이전트에게</strong>“자료 조회 또는 등록이 안 돼. Table Editor의 데이터와 SELECT·INSERT RLS 조건을 쉬운 말로 설명해 줘.”</div></div><div class="simple-problem"><div><h3>태그가 보이지 않음</h3><p>tags와 resource_tags에 값이 있고, 두 ID가 서로 연결되는지 확인합니다.</p></div><div class="mini-prompt"><strong>에이전트에게</strong>“자료·태그·연결 데이터의 응답을 비교해서 화면에서 태그 배열이 비는 이유를 찾아 줘.”</div></div></div>
+          <div class="beginner-action" style="margin-top:16px"><div class="prompt"><button class="copy-button" data-copy-target="archive-problem-prompt">복사</button><pre id="archive-problem-prompt">Archive 앱에서 문제가 생겼어.
+증상: 검색은 되지만 태그 필터 결과가 0개야.
+확인한 것: tags는 보이지만 resource_tags 연결 데이터가 비어 있어.
+원하는 결과: 선택한 태그가 연결된 자료만 표시되게 해 줘.
+먼저 데이터 흐름을 설명하고, 수정은 한 단계씩 진행해 줘.</pre></div><div class="action-check"><h3>문제 보고할 때 같이 보내기</h3><ul class="checklist"><li>어떤 버튼을 눌렀는지</li><li>Network 응답 상태</li><li>Dashboard에서 확인한 테이블</li><li>원하는 화면 결과</li></ul></div></div>
+        </div>
+      </section>
+
+<section class="slide" data-title="공통 준비">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">BEFORE YOU CODE · 12 / 13</div><h2>시작 전에는<br /><span class="accent">이 4가지만 확인</span></h2></div><p class="heading-side">앱이 이미 있으므로 새로 만들지 않습니다. 폴더를 열고, 설치하고, 연결값을 넣고, 화면을 여는 것부터 시작합니다.</p></div>
+          <div class="timeline"><div class="timeline-card"><span class="time">01 · FOLDER</span><b>맞는 폴더 열기</b><span>Todo를 만들 때는 <code>todo</code>, Archive를 만들 때는 <code>archive</code>에서 작업합니다.</span></div><div class="timeline-card"><span class="time">02 · INSTALL</span><b>설치하기</b><span>터미널에서 <code>npm install</code>을 한 번 실행합니다.</span></div><div class="timeline-card"><span class="time">03 · ENV</span><b>연결값 넣기</b><span>에이전트가 알려 준 공개용 <code>VITE_*</code> 변수만 <code>.env.local</code>에 넣습니다.</span></div><div class="timeline-card"><span class="time">04 · RUN</span><b>화면 열기</b><span><code>npm run dev</code>를 실행하고 브라우저에서 첫 화면을 확인합니다.</span></div></div>
+          <div class="beginner-action"><div class="prompt"><button class="copy-button" data-copy-target="start-prompt">복사</button><pre id="start-prompt">현재 프로젝트 폴더를 먼저 확인해 줘.
+todo와 archive 앱이 이미 있으니 새 Vite 프로젝트를 만들지 마.
+
+각 폴더의 package.json을 읽고 실행 명령어를 알려 줘.
+설치가 필요하면 npm install부터 안내해 줘.
+Firebase 또는 Supabase에 필요한 환경변수 이름만 알려 줘.
+그 다음 npm run dev로 화면을 열고,
+내가 확인한 뒤 다음 작업으로 넘어가자.</pre></div><div class="action-check"><h3>시작할 때 내가 확인할 것</h3><ul class="checklist"><li>에이전트가 현재 폴더와 파일을 읽었는가?</li><li><code>npm install</code>이 오류 없이 끝났는가?</li><li><code>.env.local</code>에 공개 설정만 넣었는가?</li><li>브라우저에서 빈 화면·에러 없이 앱이 열리는가?</li></ul><div class="note-box"><strong>키 안전장치</strong><br /><code>service_role</code>·secret·비밀번호는 브라우저 환경변수에 넣지 않습니다.</div></div></div>
+        </div>
+      </section>
+
+<section class="slide" data-title="따라 만들기">
+        <div class="slide-inner">
+          <div class="slide-heading-row"><div><div class="slide-kicker">YOUR NEXT 30 MINUTES · 13 / 13</div><h2>첫 30분은<br /><span class="accent">작은 성공 하나</span></h2></div><p class="heading-side">두 앱을 한꺼번에 끝내려 하지 마세요. Todo에서 할 일 1건을 저장하고 다시 불러오면 첫 번째 성공입니다.</p></div>
+          <div class="finish-grid"><div class="finish-panel"><h3>오늘 할 일</h3><div class="finish-steps"><div class="finish-step"><b>01</b><span><strong>공통 준비</strong> 슬라이드 12의 프롬프트로 로컬 화면 열기</span></div><div class="finish-step"><b>02</b><span><strong>Todo</strong> 슬라이드 06의 idea.txt를 복사해 범위 고정</span></div><div class="finish-step"><b>03</b><span>에이전트에게 계획을 받은 뒤 할 일 1건만 저장해 보기</span></div><div class="finish-step"><b>04</b><span>새로고침 후 데이터가 남는지 확인하고, 그 다음 배포하기</span></div><div class="finish-step"><b>05</b><span><strong>Archive</strong>도 idea.txt부터 같은 방식으로 시작</span></div></div><div class="link-row"><a class="primary-link" href="https://ai-edu-todo-260813.web.app" target="_blank" rel="noopener noreferrer">Todo 앱으로 이동 ↗</a><a class="secondary-link" href="https://archive-eight-lemon.vercel.app" target="_blank" rel="noopener noreferrer">Archive 앱으로 이동 ↗</a></div></div><div class="final-callout"><h3>첫 요청 복사</h3><p>코드를 바로 달라고 하지 말고, 먼저 현재 폴더와 범위를 읽게 합니다.</p><div class="prompt" style="margin-top:3px;padding:16px 17px"><button class="copy-button" data-copy-target="first-prompt">복사</button><pre id="first-prompt">현재 todo/idea.txt를 읽어 줘.
+이번 1차 목표는 로그인과 할 일 1건 저장이야.
+먼저 plan.md와 design.md에
+구현 순서·변경 파일·확인 방법을 정리해 줘.
+아직 코드는 작성하지 마.</pre></div></div></div><p class="section-note">프롬프트를 보내고, 실행하고, 화면을 확인한 뒤 다음 요청으로 넘어갑니다. 이 짧은 왕복을 반복하면 됩니다.</p>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="슬라이드 탐색"><button class="nav-button" id="prevButton" type="button" aria-label="이전 슬라이드">‹</button><button class="nav-button" id="nextButton" type="button" aria-label="다음 슬라이드">›</button><div class="progress" aria-hidden="true"><div class="progress-bar" id="progressBar"></div></div><span class="nav-hint">← → / Space</span><button class="overview-button" id="overviewButton" type="button">목차</button></nav>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    const counter = document.querySelector('#slideCounter');
+    const progressBar = document.querySelector('#progressBar');
+    const prevButton = document.querySelector('#prevButton');
+    const nextButton = document.querySelector('#nextButton');
+    const overviewButton = document.querySelector('#overviewButton');
+    const toast = document.querySelector('#toast');
+    let current = 0;
+
+    function pad(value) { return String(value).padStart(2, '0'); }
+    function setSlide(nextIndex, updateHash = true) {
+      current = Math.max(0, Math.min(slides.length - 1, nextIndex));
+      slides.forEach((slide, index) => slide.classList.toggle('is-active', index === current));
+      counter.textContent = `${pad(current + 1)} / ${pad(slides.length)}`;
+      progressBar.style.width = `${((current + 1) / slides.length) * 100}%`;
+      prevButton.disabled = current === 0;
+      nextButton.disabled = current === slides.length - 1;
+      if (updateHash) history.replaceState(null, '', `#${current + 1}`);
+      const active = slides[current];
+      if (window.anime && active) {
+        anime({ targets: active.querySelectorAll('.slide-kicker, h1, h2, .lead, .card, .prompt, .file-step, .file-tip, .mock-window, .data-layout, .loop-step, .timeline-card, .build-step, .table-node, .verify-card, .finish-panel, .final-callout'), opacity: [0, 1], translateY: [10, 0], delay: anime.stagger(35), duration: 460, easing: 'easeOutCubic' });
+      }
+    }
+
+    function fromHash() {
+      const value = Number.parseInt(location.hash.slice(1), 10);
+      return Number.isFinite(value) ? Math.max(0, Math.min(slides.length - 1, value - 1)) : 0;
+    }
+    function next() { setSlide(current + 1); }
+    function prev() { setSlide(current - 1); }
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('is-visible');
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => toast.classList.remove('is-visible'), 1800);
+    }
+    async function copyTarget(button) {
+      const target = document.getElementById(button.dataset.copyTarget);
+      if (!target) return;
+      const text = target.textContent.trim();
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('프롬프트 또는 명령어를 복사했어요.');
+      } catch (error) {
+        const area = document.createElement('textarea');
+        area.value = text; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+        document.body.appendChild(area); area.select();
+        const copied = document.execCommand('copy'); area.remove();
+        showToast(copied ? '복사했어요.' : '복사할 수 없어요. 직접 선택해 주세요.');
+      }
+    }
+
+    prevButton.addEventListener('click', prev);
+    nextButton.addEventListener('click', next);
+    overviewButton.addEventListener('click', () => showToast('목차: 01 시작 · 02 결과 · 03 파일 · 04 왕복 · 05 예제 · 06 Todo idea · 07 Firebase 배포 · 08 Todo 문제 · 09 Archive idea · 10 Vercel+Supabase · 11 Archive 문제 · 12 준비 · 13 시작'));
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('.copy-button');
+      if (button) copyTarget(button);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') { event.preventDefault(); next(); }
+      if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); prev(); }
+      if (event.key.toLowerCase() === 'o') showToast('목차: 01 시작 · 02 결과 · 03 파일 · 04 왕복 · 05 예제 · 06 Todo idea · 07 Firebase 배포 · 08 Todo 문제 · 09 Archive idea · 10 Vercel+Supabase · 11 Archive 문제 · 12 준비 · 13 시작');
+    });
+    window.addEventListener('hashchange', () => setSlide(fromHash(), false));
+
+    if (window.anime) {
+      anime({ targets: '#blobPathA', d: [
+        { value: 'M88,55 C178,-4 323,22 400,107 C479,195 460,319 365,382 C276,442 122,430 49,346 C-22,264 -10,117 88,55Z' },
+        { value: 'M67,75 C155,5 325,1 412,92 C501,185 452,339 336,395 C231,446 84,393 40,300 C2,219 -25,148 67,75Z' },
+        { value: 'M101,46 C217,-24 354,35 414,128 C476,224 414,346 313,394 C199,446 62,391 34,277 C9,178 -16,119 101,46Z' }
+      ], duration: 9000, easing: 'easeInOutSine', direction: 'alternate', loop: true });
+      anime({ targets: '#blobPathB', d: [
+        { value: 'M91,101 C155,16 295,11 386,72 C477,132 498,275 425,360 C352,446 191,456 93,388 C-6,320 23,192 91,101Z' },
+        { value: 'M120,80 C220,12 353,34 424,121 C494,207 462,337 365,400 C270,462 122,419 57,326 C4,251 21,147 120,80Z' }
+      ], duration: 11000, easing: 'easeInOutSine', direction: 'alternate', loop: true });
+    }
+    setSlide(fromHash(), false);
+  </script>
+</body>
+</html>
